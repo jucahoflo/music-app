@@ -1,0 +1,175 @@
+'use client'
+import { useState, useEffect, useRef } from 'react'
+
+interface LocalFile {
+  name: string
+  blob: Blob
+  url: string
+}
+
+const DB_NAME = 'music-local-db'
+const STORE = 'files'
+
+function openDB(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1)
+    req.onupgradeneeded = () => {
+      const db = req.result
+      if (!db.objectStoreNames.contains(STORE)) {
+        db.createObjectStore(STORE)
+      }
+    }
+    req.onsuccess = () => resolve(req.result)
+    req.onerror = () => reject(req.error)
+  })
+}
+
+async function saveFiles(type: 'mp3' | 'pdf', files: File[]) {
+  const db = await openDB()
+  const tx = db.transaction(STORE, 'readwrite')
+  const store = tx.objectStore(STORE)
+  store.put(files, type)
+  await new Promise(res => (tx.oncomplete = res))
+}
+
+async function loadSavedFiles(type: 'mp3' | 'pdf'): Promise<File[]> {
+  const db = await openDB()
+  const tx = db.transaction(STORE, 'readonly')
+  const store = tx.objectStore(STORE)
+  return new Promise(resolve => {
+    const req = store.get(type)
+    req.onsuccess = () => resolve(req.result || [])
+    req.onerror = () => resolve([])
+  })
+}
+
+export default function LocalPage() {
+  const [mp3Files, setMp3Files] = useState<LocalFile[]>([])
+  const [pdfFiles, setPdfFiles] = useState<LocalFile[]>([])
+  const [currentSong, setCurrentSong] = useState<LocalFile | null>(null)
+  const [isPlaying, setIsPlaying] = useState(false)
+  const [audio, setAudio] = useState<HTMLAudioElement | null>(null)
+  const [loading, setLoading] = useState(true)
+
+  const toLocalFiles = (files: File[]): LocalFile[] =>
+    files.map(f => ({ name: f.name, blob: f, url: URL.createObjectURL(f) }))
+
+  useEffect(() => {
+    (async () => {
+      const [savedMp3, savedPdf] = await Promise.all([
+        loadSavedFiles('mp3'),
+        loadSavedFiles('pdf'),
+      ])
+      setMp3Files(toLocalFiles(savedMp3))
+      setPdfFiles(toLocalFiles(savedPdf))
+      setLoading(false)
+    })()
+  }, [])
+
+  const handleFolder = (type: 'mp3' | 'pdf') => {
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = type === 'mp3' ? '.mp3,audio/mpeg' : '.pdf,application/pdf'
+    input.multiple = true
+    input.onchange = async () => {
+      if (!input.files) return
+      const files = Array.from(input.files)
+      if (type === 'mp3') setMp3Files(toLocalFiles(files))
+      else setPdfFiles(toLocalFiles(files))
+      await saveFiles(type, files)
+    }
+    input.click()
+  }
+
+  const playSong = (f: LocalFile) => {
+    if (audio) { audio.pause(); audio.currentTime = 0 }
+    const a = new Audio(f.url)
+    a.play()
+    setAudio(a)
+    setCurrentSong(f)
+    setIsPlaying(true)
+    a.onended = () => setIsPlaying(false)
+  }
+
+  const togglePlay = () => {
+    if (!audio) return
+    if (isPlaying) { audio.pause(); setIsPlaying(false) }
+    else { audio.play(); setIsPlaying(true) }
+  }
+
+  const stop = () => {
+    if (audio) { audio.pause(); audio.currentTime = 0; setAudio(null) }
+    setIsPlaying(false)
+    setCurrentSong(null)
+  }
+
+  const viewPdf = (f: LocalFile) => window.open(f.url, '_blank')
+
+  const matchPdf = (mp3Name: string) => {
+    const base = mp3Name.replace(/\.[^.]+$/, '').toLowerCase()
+    return pdfFiles.find(p => p.name.replace(/\.[^.]+$/, '').toLowerCase() === base)
+  }
+
+  if (loading) {
+    return <div className="min-h-screen flex items-center justify-center">Cargando biblioteca...</div>
+  }
+
+  return (
+    <div className="min-h-screen bg-gray-50 pb-28 p-4">
+      <div className="max-w-2xl mx-auto">
+        <h1 className="text-3xl font-bold text-center mb-2">📱 Biblioteca Local</h1>
+        <p className="text-center text-sm text-gray-500 mb-6">
+          Elegí tus carpetas de MP3 y PDF. Se guardan para la próxima vez.
+        </p>
+
+        <div className="flex flex-wrap gap-3 justify-center mb-6">
+          <button onClick={() => handleFolder('mp3')} className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-lg font-semibold">
+            🎵 Elegir MP3 ({mp3Files.length})
+          </button>
+          <button onClick={() => handleFolder('pdf')} className="bg-purple-600 hover:bg-purple-700 text-white px-6 py-3 rounded-lg font-semibold">
+            📄 Elegir PDF ({pdfFiles.length})
+          </button>
+        </div>
+
+        <div className="space-y-2">
+          {mp3Files.map(f => {
+            const pdf = matchPdf(f.name)
+            const isCurrent = currentSong?.name === f.name
+            return (
+              <div key={f.name} className={`bg-white rounded-lg shadow p-4 flex justify-between items-center ${isCurrent ? 'ring-2 ring-blue-500' : ''}`}>
+                <div className="min-w-0 flex-1">
+                  <div className="font-medium truncate">{f.name.replace(/\.[^.]+$/, '')}</div>
+                  {pdf && <div className="text-xs text-green-600">📄 Letra disponible</div>}
+                </div>
+                <div className="flex gap-2 ml-2">
+                  <button onClick={() => playSong(f)} className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded">
+                    {isCurrent && isPlaying ? '⏸' : '▶'}
+                  </button>
+                  {pdf && (
+                    <button onClick={() => viewPdf(pdf)} className="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded">
+                      📄
+                    </button>
+                  )}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+
+      {currentSong && (
+        <div className="fixed bottom-0 left-0 right-0 bg-gray-900 text-white p-4 shadow-2xl">
+          <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="font-bold truncate">{currentSong.name.replace(/\.[^.]+$/, '')}</div>
+            </div>
+            <div className="flex gap-2">
+              <button onClick={togglePlay} className="bg-blue-600 px-4 py-2 rounded">{isPlaying ? '⏸' : '▶'}</button>
+              <button onClick={stop} className="bg-red-600 px-4 py-2 rounded">⏹</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

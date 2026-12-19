@@ -1,31 +1,38 @@
-import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
+import { NextResponse } from 'next/server'
+import { getSongs } from '@/lib/sheets'
+import { callAppsScript } from '@/lib/apps-script'
 
 export async function GET() {
-  // Respuesta simple para verificar que la API funciona
-  return NextResponse.json({ 
-    status: 'ok', 
-    message: 'API de canciones funcionando',
-    timestamp: new Date().toISOString()
-  });
+  try {
+    return NextResponse.json(await getSongs())
+  } catch (e) {
+    console.error('Error GET songs:', e)
+    return NextResponse.json({ error: 'Error cargando canciones' }, { status: 500 })
+  }
 }
 
 export async function POST(request: Request) {
   try {
-    const formData = await request.formData();
-    const title = formData.get('title');
-    const artist = formData.get('artist');
-    
-    // Por ahora solo devolvemos los datos recibidos
-    return NextResponse.json({ 
-      success: true, 
-      message: 'Canción recibida',
-      data: { title, artist }
-    });
-  } catch (error) {
-    return NextResponse.json({ 
-      success: false, 
-      error: 'Error al procesar la solicitud' 
-    }, { status: 500 });
+    const body = await request.json()
+    const { title, artist, genreSlug, duration, mp3Url, pdfUrl } = body
+
+    if (!title || !artist || !genreSlug || !mp3Url || !pdfUrl) {
+      return NextResponse.json({ error: 'Faltan datos' }, { status: 400 })
+    }
+
+    const result = await callAppsScript({
+      action: 'addSong',
+      title,
+      artist,
+      genreSlug,
+      duration,
+      mp3Url,
+      pdfUrl,
+    })
+
+    return NextResponse.json({ success: true, song: result })
+  } catch (e: any) {
+    console.error('songs POST error', e)
+    return NextResponse.json({ error: e.message || 'Error guardando canción' }, { status: 500 })
   }
 }

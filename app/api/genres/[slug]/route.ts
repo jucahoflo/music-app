@@ -1,52 +1,20 @@
-import { NextResponse } from 'next/server';
+import { NextResponse } from 'next/server'
+import { getGenres, getSongsByGenre } from '@/lib/sheets'
 
-// Datos estáticos de canciones (mientras resolvemos la base de datos)
-const songsData: Record<string, any[]> = {
-  salsa: [{ 
-    id: '1', 
-    title: 'EL PRESO', 
-    artist: 'FRUKO', 
-    duration: '4:30', 
-    mp3Url: '/uploads/mp3/1778342428932-EL%20PRESO.mp3', 
-    pdfUrl: '/uploads/pdf/1778342429011-EL%20PRESO.pdf' 
-  }],
-  bailables: [
-    { 
-      id: '2', 
-      title: 'AGOBIO', 
-      artist: 'Combo', 
-      duration: '3:45', 
-      mp3Url: '/uploads/mp3/1778351373525-AGOBIO.mp3', 
-      pdfUrl: '/uploads/pdf/1778351373601-AGOBIO.pdf' 
-    },
-    { 
-      id: '3', 
-      title: 'CONFUNDIDO', 
-      artist: 'Combo', 
-      duration: '3:50', 
-      mp3Url: '/uploads/mp3/1778360755859-Confundido.mp3', 
-      pdfUrl: '/uploads/pdf/1778360755888-CONFUNDIDO.pdf' 
-    }
-  ]
-};
-
-const genresList: Record<string, any> = {
-  balada: { id: '1', name: 'Balada', slug: 'balada', songs: [] },
-  pop: { id: '2', name: 'Pop', slug: 'pop', songs: [] },
-  rock: { id: '3', name: 'Rock', slug: 'rock', songs: [] },
-  bachata: { id: '4', name: 'Bachata', slug: 'bachata', songs: [] },
-  ranchera: { id: '5', name: 'Ranchera', slug: 'ranchera', songs: [] },
-  merengues: { id: '6', name: 'Merengues', slug: 'merengues', songs: [] },
-  bailables: { id: '7', name: 'Bailables', slug: 'bailables', songs: songsData.bailables || [] },
-  salsa: { id: '8', name: 'Salsa', slug: 'salsa', songs: songsData.salsa || [] },
-  bolero: { id: '9', name: 'Bolero', slug: 'bolero', songs: [] },
-  madres: { id: '10', name: 'Madres', slug: 'madres', songs: [] },
-  padre: { id: '11', name: 'Padre', slug: 'padre', songs: [] },
-  religiosa: { id: '12', name: 'Religiosa', slug: 'religiosa', songs: [] },
-  'agropecuaria-popular': { id: '13', name: 'Agropecuaria Popular', slug: 'agropecuaria-popular', songs: [] }
-};
-
-export async function GET(request: Request, { params }: { params: { slug: string } }) {
-  const genre = genresList[params.slug];
-  return NextResponse.json(genre || { songs: [] });
+export async function GET(
+  _req: Request,
+  { params }: { params: { slug: string } }
+) {
+  try {
+    const [genres, songs] = await Promise.all([
+      getGenres(),
+      getSongsByGenre(params.slug),
+    ])
+    const genre = genres.find(g => g.slug === params.slug)
+    if (!genre) return NextResponse.json({ songs: [] })
+    return NextResponse.json({ ...genre, songs })
+  } catch (e) {
+    console.error('Error cargando género:', e)
+    return NextResponse.json({ error: 'Error cargando género' }, { status: 500 })
+  }
 }
