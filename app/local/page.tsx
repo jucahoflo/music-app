@@ -110,7 +110,7 @@ export default function LocalPage() {
   }
 
   const deleteSong = async (fileName: string) => {
-    if (!confirm(`¿Borrar "${fileName.replace(/\.[^.]+$/, '')}" de la lista?`)) return
+    if (!confirm(`Borrar ${fileName.replace(/\.[^.]+$/, '')} de la lista?`)) return
     const saved = await loadSavedFiles('mp3')
     const filtered = saved.filter((f: any) => f.name !== fileName)
     await saveFiles('mp3', filtered)
@@ -119,7 +119,7 @@ export default function LocalPage() {
   }
 
   const handleClear = async () => {
-    if (!confirm('¿Borrar TODA la biblioteca guardada?')) return
+    if (!confirm('Borrar TODA la biblioteca guardada?')) return
     await clearAllFiles()
     setMp3Files([])
     setPdfFiles([])
@@ -163,14 +163,7 @@ export default function LocalPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-gray-900 via-purple-900 to-gray-900 text-white pb-40 p-4">
-      <style jsx>{`
-        @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
-        .spin-slow { animation: spin 8s linear infinite; }
-        .spin-paused { animation-play-state: paused; }
-      `}</style>
-
       <div className="max-w-2xl mx-auto">
-        {/* Disco de vinilo con texto girando */}
         <div className="flex justify-center mb-6">
           <div
             className={`relative w-56 h-56 rounded-full bg-black shadow-2xl border-4 border-gray-800 ${isPlaying ? 'spin-slow' : 'spin-paused'}`}
@@ -194,30 +187,30 @@ export default function LocalPage() {
         {currentSong && (
           <div className="text-center mb-4">
             <div className="text-xl font-bold truncate px-4">{currentSong.name.replace(/\.[^.]+$/, '')}</div>
-            {currentSong.genre && <div className="text-sm text-purple-300">🎼 {currentSong.genre}</div>}
+            {currentSong.genre && <div className="text-sm text-purple-300">{currentSong.genre}</div>}
           </div>
         )}
 
-        <h1 className="text-3xl font-bold text-center mb-4">🎶 MUSIC JC FLOREZ</h1>
+        <h1 className="text-3xl font-bold text-center mb-4">MUSIC JC FLOREZ</h1>
 
         <div className="mb-4 bg-white/10 rounded-lg p-3 backdrop-blur">
-          <label className="block text-sm font-medium mb-1">Género para los nuevos MP3:</label>
+          <label className="block text-sm font-medium mb-1">Genero para los nuevos MP3:</label>
           <select value={newGenre} onChange={e => setNewGenre(e.target.value)} className="w-full px-3 py-2 border rounded-lg text-gray-900">
-            <option value="">Sin género</option>
+            <option value="">Sin genero</option>
             {GENRES.map(g => <option key={g} value={g}>{g}</option>)}
           </select>
         </div>
 
         <div className="flex flex-wrap gap-2 justify-center mb-4">
           <button onClick={() => handleFolder('mp3')} className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-lg font-semibold shadow">
-            🎵 Elegir MP3 ({mp3Files.length})
+            Elegir MP3 ({mp3Files.length})
           </button>
           <button onClick={() => handleFolder('pdf')} className="bg-purple-600 hover:bg-purple-700 text-white px-5 py-3 rounded-lg font-semibold shadow">
-            📄 Elegir PDF ({pdfFiles.length})
+            Elegir PDF ({pdfFiles.length})
           </button>
           {(mp3Files.length > 0 || pdfFiles.length > 0) && (
             <button onClick={handleClear} className="bg-red-600 hover:bg-red-700 text-white px-5 py-3 rounded-lg font-semibold shadow">
-              ���️ Borrar todo
+              Borrar todo
             </button>
           )}
         </div>
@@ -245,17 +238,17 @@ export default function LocalPage() {
               <div key={f.name} className={`bg-white/10 backdrop-blur rounded-lg p-4 flex justify-between items-center ${isCurrent ? 'ring-2 ring-pink-500' : ''}`}>
                 <div className="min-w-0 flex-1">
                   <div className="font-medium truncate">{f.name.replace(/\.[^.]+$/, '')}</div>
-                  {f.genre && <div className="text-xs text-purple-300">🎼 {f.genre}</div>}
-                  {pdf && <div className="text-xs text-green-400">📄 Letra disponible</div>}
+                  {f.genre && <div className="text-xs text-purple-300">{f.genre}</div>}
+                  {pdf && <div className="text-xs text-green-400">Letra disponible</div>}
                 </div>
                 <div className="flex gap-2 ml-2">
                   <button onClick={() => playSong(f)} className="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded">
-                    {isCurrent && isPlaying ? '⏸' : '▶'}
+                    {isCurrent && isPlaying ? 'Pausa' : 'Play'}
                   </button>
                   {pdf && (
-                    <button onClick={() => setCurrentPdf(pdf)} className="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded">📄</button>
+                    <button onClick={() => setCurrentPdf(pdf)} className="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded">PDF</button>
                   )}
-                  <button onClick={() => deleteSong(f.name)} className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded">🗑️</button>
+                  <button onClick={() => deleteSong(f.name)} className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded">Borrar</button>
                 </div>
               </div>
             )
@@ -267,7 +260,7 @@ export default function LocalPage() {
         <div className="fixed inset-0 bg-black z-50 flex flex-col">
           <div className="bg-gray-900 text-white p-3 flex justify-between items-center">
             <span className="font-semibold truncate">{currentPdf.name}</span>
-            <button onClick={() => setCurrentPdf(null)} className="bg-red-600 px-4 py-1 rounded">✕ Cerrar</button>
+            <button onClick={() => setCurrentPdf(null)} className="bg-red-600 px-4 py-1 rounded">Cerrar</button>
           </div>
           <iframe src={currentPdf.url} className="flex-1 w-full bg-white" title={currentPdf.name} />
         </div>
@@ -278,11 +271,11 @@ export default function LocalPage() {
           <div className="max-w-2xl mx-auto flex items-center justify-between gap-3">
             <div className="min-w-0">
               <div className="font-bold truncate">{currentSong.name.replace(/\.[^.]+$/, '')}</div>
-              {currentSong.genre && <div className="text-xs text-purple-300">🎼 {currentSong.genre}</div>}
+              {currentSong.genre && <div className="text-xs text-purple-300">{currentSong.genre}</div>}
             </div>
             <div className="flex gap-2">
-              <button onClick={togglePlay} className="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-full">{isPlaying ? '⏸' : '▶'}</button>
-              <button onClick={stop} className="bg-red-600 hover:bg-red-700 px-4 py-2 rounded-full">⏹</button>
+              <button onClick={togglePlay} className="bg-blue-600 hover:bg-blue-700 px-4 py-2 rounded-full">{isPlaying ? 'Pausa' : 'Play'}</button>
+              <button onClick={stop} className="bg-red-600 hover:bg-red-700 px-4 py-2 rounded-full">Stop</button>
             </div>
           </div>
         </div>
