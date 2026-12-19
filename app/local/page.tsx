@@ -5,14 +5,20 @@ interface LocalFile {
   name: string
   blob: Blob
   url: string
+  genre?: string
 }
 
 const DB_NAME = 'music-local-db'
 const STORE = 'files'
+const GENRES = [
+  'Balada', 'Pop', 'Rock', 'Bachata', 'Ranchera', 'Merengues',
+  'Bailables', 'Salsa', 'Bolero', 'Madres', 'Padre', 'Religiosa',
+  'Agropecuaria Popular', 'Villancicos'
+]
 
 function openDB(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1)
+    const req = indexedDB.open(DB_NAME, 2)
     req.onupgradeneeded = () => {
       const db = req.result
       if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE)
@@ -22,14 +28,14 @@ function openDB(): Promise<IDBDatabase> {
   })
 }
 
-async function saveFiles(type: 'mp3' | 'pdf', files: File[]) {
+async function saveFiles(type: 'mp3' | 'pdf', files: any[]) {
   const db = await openDB()
   const tx = db.transaction(STORE, 'readwrite')
   tx.objectStore(STORE).put(files, type)
   await new Promise(res => (tx.oncomplete = res))
 }
 
-async function loadSavedFiles(type: 'mp3' | 'pdf'): Promise<File[]> {
+async function loadSavedFiles(type: 'mp3' | 'pdf'): Promise<any[]> {
   const db = await openDB()
   const tx = db.transaction(STORE, 'readonly')
   return new Promise(resolve => {
@@ -54,9 +60,16 @@ export default function LocalPage() {
   const [isPlaying, setIsPlaying] = useState(false)
   const [audio, setAudio] = useState<HTMLAudioElement | null>(null)
   const [loading, setLoading] = useState(true)
+  const [selectedGenre, setSelectedGenre] = useState<string>('Todos')
+  const [newGenre, setNewGenre] = useState<string>('')
 
-  const toLocalFiles = (files: File[]): LocalFile[] =>
-    files.map(f => ({ name: f.name, blob: f, url: URL.createObjectURL(f) }))
+  const toLocalFiles = (files: any[]): LocalFile[] =>
+    files.map(f => ({
+      name: f.name,
+      blob: f,
+      url: URL.createObjectURL(f),
+      genre: f.genre || ''
+    }))
 
   useEffect(() => {
     (async () => {
@@ -79,20 +92,22 @@ export default function LocalPage() {
       if (!input.files) return
       const newFiles = Array.from(input.files)
 
-      // Cargar los guardados actuales
       const saved = await loadSavedFiles(type)
+      const existingNames = new Set(saved.map((f: any) => f.name.toLowerCase()))
 
-      // Combinar sin duplicar (por nombre)
-      const existingNames = new Set(saved.map(f => f.name.toLowerCase()))
+      const filesWithGenre = newFiles.map(f => {
+        const fileAny = f as any
+        if (type === 'mp3' && newGenre) fileAny.genre = newGenre
+        return fileAny
+      })
+
       const merged = [
         ...saved,
-        ...newFiles.filter(f => !existingNames.has(f.name.toLowerCase()))
+        ...filesWithGenre.filter((f: any) => !existingNames.has(f.name.toLowerCase()))
       ]
 
-      // Guardar en IndexedDB
       await saveFiles(type, merged)
 
-      // Actualizar estado UI
       if (type === 'mp3') setMp3Files(toLocalFiles(merged))
       else setPdfFiles(toLocalFiles(merged))
     }
@@ -134,6 +149,10 @@ export default function LocalPage() {
     return pdfFiles.find(p => p.name.replace(/\.[^.]+$/, '').toLowerCase() === base)
   }
 
+  const filteredSongs = selectedGenre === 'Todos'
+    ? mp3Files
+    : mp3Files.filter(f => f.genre === selectedGenre)
+
   if (loading) {
     return <div className="min-h-screen flex items-center justify-center">Cargando biblioteca...</div>
   }
@@ -146,7 +165,19 @@ export default function LocalPage() {
           Elegí tus carpetas de MP3 y PDF. Los nuevos se agregan sin borrar los anteriores.
         </p>
 
-        <div className="flex flex-wrap gap-2 justify-center mb-6">
+        <div className="mb-4 bg-white rounded-lg p-3 shadow">
+          <label className="block text-sm font-medium mb-1">Género para los nuevos MP3:</label>
+          <select
+            value={newGenre}
+            onChange={e => setNewGenre(e.target.value)}
+            className="w-full px-3 py-2 border rounded-lg"
+          >
+            <option value="">Sin género</option>
+            {GENRES.map(g => <option key={g} value={g}>{g}</option>)}
+          </select>
+        </div>
+
+        <div className="flex flex-wrap gap-2 justify-center mb-4">
           <button onClick={() => handleFolder('mp3')} className="bg-blue-600 text-white px-5 py-3 rounded-lg font-semibold">
             🎵 Elegir MP3 ({mp3Files.length})
           </button>
@@ -160,14 +191,37 @@ export default function LocalPage() {
           )}
         </div>
 
+        <div className="flex flex-wrap gap-2 mb-4 justify-center">
+          <button
+            onClick={() => setSelectedGenre('Todos')}
+            className={`px-3 py-1 rounded-full text-sm ${selectedGenre === 'Todos' ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'}`}
+          >
+            Todos
+          </button>
+          {GENRES.map(g => {
+            const count = mp3Files.filter(f => f.genre === g).length
+            if (count === 0) return null
+            return (
+              <button
+                key={g}
+                onClick={() => setSelectedGenre(g)}
+                className={`px-3 py-1 rounded-full text-sm ${selectedGenre === g ? 'bg-blue-600 text-white' : 'bg-gray-200 text-gray-700'}`}
+              >
+                {g} ({count})
+              </button>
+            )
+          })}
+        </div>
+
         <div className="space-y-2">
-          {mp3Files.map(f => {
+          {filteredSongs.map(f => {
             const pdf = matchPdf(f.name)
             const isCurrent = currentSong?.name === f.name
             return (
               <div key={f.name} className={`bg-white rounded-lg shadow p-4 flex justify-between items-center ${isCurrent ? 'ring-2 ring-blue-500' : ''}`}>
                 <div className="min-w-0 flex-1">
                   <div className="font-medium truncate">{f.name.replace(/\.[^.]+$/, '')}</div>
+                  {f.genre && <div className="text-xs text-blue-600">🎼 {f.genre}</div>}
                   {pdf && <div className="text-xs text-green-600">📄 Letra disponible</div>}
                 </div>
                 <div className="flex gap-2 ml-2">
