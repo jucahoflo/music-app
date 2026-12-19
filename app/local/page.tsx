@@ -95,9 +95,10 @@ export default function LocalPage() {
       const saved = await loadSavedFiles(type)
       const existingNames = new Set(saved.map((f: any) => f.name.toLowerCase()))
 
+      // Agregamos género a cada MP3 nuevo usando el valor actual de newGenre
       const filesWithGenre = newFiles.map(f => {
         const fileAny = f as any
-        if (type === 'mp3' && newGenre) fileAny.genre = newGenre
+        if (type === 'mp3') fileAny.genre = newGenre || ''
         return fileAny
       })
 
