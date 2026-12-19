@@ -10,11 +10,7 @@ export const metadata: Metadata = {
   title: 'MUSIC - Organizador Musical',
   description: 'Organiza tu biblioteca musical',
   manifest: '/manifest.json',
-  appleWebApp: {
-    capable: true,
-    statusBarStyle: 'black-translucent',
-    title: 'MUSIC',
-  },
+  appleWebApp: { capable: true, statusBarStyle: 'black-translucent', title: 'MUSIC' },
 }
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
