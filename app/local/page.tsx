@@ -109,8 +109,32 @@ export default function LocalPage() {
     input.click()
   }
 
+  // 🔥 Borrar un MP3 individual
+  const deleteSong = async (fileName: string) => {
+    if (!confirm(`¿Borrar "${fileName.replace(/\.[^.]+$/, '')}" de la lista?`)) return
+
+    const saved = await loadSavedFiles('mp3')
+    const filtered = saved.filter((f: any) => f.name !== fileName)
+    await saveFiles('mp3', filtered)
+    setMp3Files(toLocalFiles(filtered))
+
+    if (currentSong?.name === fileName) stop()
+  }
+
+  // 🔥 Borrar un PDF individual
+  const deletePdf = async (fileName: string) => {
+    if (!confirm(`¿Borrar el PDF "${fileName}"?`)) return
+
+    const saved = await loadSavedFiles('pdf')
+    const filtered = saved.filter((f: any) => f.name !== fileName)
+    await saveFiles('pdf', filtered)
+    setPdfFiles(toLocalFiles(filtered))
+
+    if (currentPdf?.name === fileName) setCurrentPdf(null)
+  }
+
   const handleClear = async () => {
-    if (!confirm('¿Borrar toda la biblioteca guardada?')) return
+    if (!confirm('¿Borrar TODA la biblioteca guardada?')) return
     await clearAllFiles()
     setMp3Files([])
     setPdfFiles([])
@@ -202,7 +226,7 @@ export default function LocalPage() {
           </button>
           {(mp3Files.length > 0 || pdfFiles.length > 0) && (
             <button onClick={handleClear} className="bg-red-600 hover:bg-red-700 text-white px-5 py-3 rounded-lg font-semibold shadow">
-              🗑️ Borrar
+              🗑️ Borrar todo
             </button>
           )}
         </div>
@@ -242,6 +266,7 @@ export default function LocalPage() {
                   {pdf && (
                     <button onClick={() => setCurrentPdf(pdf)} className="bg-gray-600 hover:bg-gray-700 text-white px-4 py-2 rounded">📄</button>
                   )}
+                  <button onClick={() => deleteSong(f.name)} className="bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded">🗑️</button>
                 </div>
               </div>
             )
