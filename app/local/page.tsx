@@ -170,15 +170,24 @@ export default function LocalPage() {
       `}</style>
 
       <div className="max-w-2xl mx-auto">
+        {/* Disco de vinilo con texto girando */}
         <div className="flex justify-center mb-6">
-          <div className={`relative w-56 h-56 rounded-full bg-black shadow-2xl border-4 border-gray-800 ${isPlaying ? 'spin-slow' : 'spin-paused'}`} style={{ animationPlayState: isPlaying ? 'running' : 'paused' }}>
-            <div className="absolute inset-0 rounded-full" style={{
-              background: 'repeating-radial-gradient(circle at center, #111 0px, #111 2px, #222 2px, #222 4px)'
-            }} />
-            <div className="absolute inset-[38%] rounded-full bg-gradient-to-br from-pink-500 to-purple-700 flex items-center justify-center shadow-inner">
-              <span className="text-2xl">üéµ</span>
+          <div
+            className={`relative w-56 h-56 rounded-full bg-black shadow-2xl border-4 border-gray-800 ${isPlaying ? 'spin-slow' : 'spin-paused'}`}
+            style={{ animationPlayState: isPlaying ? 'running' : 'paused' }}
+          >
+            <div
+              className="absolute inset-0 rounded-full"
+              style={{
+                background: 'repeating-radial-gradient(circle at center, #111 0px, #111 2px, #222 2px, #222 4px)'
+              }}
+            />
+            <div className="absolute inset-[30%] rounded-full bg-gradient-to-br from-pink-500 to-purple-700 flex items-center justify-center shadow-inner border-2 border-white/20">
+              <span className="text-center text-[10px] font-bold leading-tight px-2 tracking-wider">
+                JC FLOREZ
+              </span>
             </div>
-            <div className="absolute inset-[48%] rounded-full bg-gray-900" />
+            <div className="absolute inset-[47%] rounded-full bg-gray-900" />
           </div>
         </div>
 
@@ -208,7 +217,7 @@ export default function LocalPage() {
           </button>
           {(mp3Files.length > 0 || pdfFiles.length > 0) && (
             <button onClick={handleClear} className="bg-red-600 hover:bg-red-700 text-white px-5 py-3 rounded-lg font-semibold shadow">
-              üóëÔ∏è Borrar todo
+              Ì∑ëÔ∏è Borrar todo
             </button>
           )}
         </div>
