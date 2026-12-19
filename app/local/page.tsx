@@ -77,10 +77,24 @@ export default function LocalPage() {
     input.multiple = true
     input.onchange = async () => {
       if (!input.files) return
-      const files = Array.from(input.files)
-      if (type === 'mp3') setMp3Files(toLocalFiles(files))
-      else setPdfFiles(toLocalFiles(files))
-      await saveFiles(type, files)
+      const newFiles = Array.from(input.files)
+
+      // Cargar los guardados actuales
+      const saved = await loadSavedFiles(type)
+
+      // Combinar sin duplicar (por nombre)
+      const existingNames = new Set(saved.map(f => f.name.toLowerCase()))
+      const merged = [
+        ...saved,
+        ...newFiles.filter(f => !existingNames.has(f.name.toLowerCase()))
+      ]
+
+      // Guardar en IndexedDB
+      await saveFiles(type, merged)
+
+      // Actualizar estado UI
+      if (type === 'mp3') setMp3Files(toLocalFiles(merged))
+      else setPdfFiles(toLocalFiles(merged))
     }
     input.click()
   }
@@ -129,7 +143,7 @@ export default function LocalPage() {
       <div className="max-w-2xl mx-auto">
         <h1 className="text-3xl font-bold text-center mb-2">📱 Biblioteca Local</h1>
         <p className="text-center text-sm text-gray-500 mb-4">
-          Elegí tus carpetas de MP3 y PDF. Funciona offline.
+          Elegí tus carpetas de MP3 y PDF. Los nuevos se agregan sin borrar los anteriores.
         </p>
 
         <div className="flex flex-wrap gap-2 justify-center mb-6">
