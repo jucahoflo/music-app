@@ -27,35 +27,66 @@ function openDB(): Promise<IDBDatabase> {
     const req = indexedDB.open(DB_NAME, 2)
     req.onupgradeneeded = () => {
       const db = req.result
-      if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE)
+      if (!db.objectStoreNames.contains(STORE)) {
+        db.createObjectStore(STORE)
+      }
     }
     req.onsuccess = () => resolve(req.result)
     req.onerror = () => reject(req.error)
   })
 }
 
-async function saveFiles(type: 'mp3' | 'pdf', files: StoredFile[]) {
+// Guarda de a UN archivo por transacción (evita el límite de ~6 archivos)
+async function putFile(key: string, value: StoredFile) {
   const db = await openDB()
   const tx = db.transaction(STORE, 'readwrite')
-  tx.objectStore(STORE).put(files, type)
+  tx.objectStore(STORE).put(value, key)
   await new Promise(res => (tx.oncomplete = res))
 }
 
-async function loadSavedFiles(type: 'mp3' | 'pdf'): Promise<StoredFile[]> {
+async function getAllFiles(prefix: string): Promise<StoredFile[]> {
   const db = await openDB()
   const tx = db.transaction(STORE, 'readonly')
+  const store = tx.objectStore(STORE)
   return new Promise(resolve => {
-    const req = tx.objectStore(STORE).get(type)
-    req.onsuccess = () => resolve(req.result || [])
+    const result: StoredFile[] = []
+    const req = store.openCursor()
+    req.onsuccess = () => {
+      const cursor = req.result
+      if (cursor) {
+        const key = String(cursor.key)
+        if (key.startsWith(prefix)) result.push(cursor.value)
+        cursor.continue()
+      } else {
+        resolve(result)
+      }
+    }
     req.onerror = () => resolve([])
   })
 }
 
-async function clearAllFiles() {
+async function deleteFile(key: string) {
   const db = await openDB()
   const tx = db.transaction(STORE, 'readwrite')
-  tx.objectStore(STORE).clear()
+  tx.objectStore(STORE).delete(key)
   await new Promise(res => (tx.oncomplete = res))
+}
+
+async function clearPrefix(prefix: string) {
+  const db = await openDB()
+  const tx = db.transaction(STORE, 'readwrite')
+  const store = tx.objectStore(STORE)
+  await new Promise(res => {
+    const req = store.openCursor()
+    req.onsuccess = () => {
+      const cursor = req.result
+      if (cursor) {
+        if (String(cursor.key).startsWith(prefix)) cursor.delete()
+        cursor.continue()
+      } else res(null)
+    }
+    req.onerror = () => res(null)
+  })
 }
 
 export default function LocalPage() {
@@ -80,8 +111,8 @@ export default function LocalPage() {
   useEffect(() => {
     (async () => {
       const [savedMp3, savedPdf] = await Promise.all([
-        loadSavedFiles('mp3'),
-        loadSavedFiles('pdf'),
+        getAllFiles('mp3:'),
+        getAllFiles('pdf:'),
       ])
       setMp3Files(toLocalFiles(savedMp3))
       setPdfFiles(toLocalFiles(savedPdf))
@@ -97,16 +128,16 @@ export default function LocalPage() {
     input.onchange = async () => {
       if (!input.files) return
       const selected = Array.from(input.files)
-      const saved = await loadSavedFiles(type)
+      const prefix = type === 'mp3' ? 'mp3:' : 'pdf:'
 
-      // Conservamos TODOS los existentes (con su género intacto)
-      const existingMap = new Map(saved.map(f => [f.name.toLowerCase(), f]))
+      const existing = await getAllFiles(prefix)
+      const existingNames = new Set(existing.map(f => f.name.toLowerCase()))
 
-      // Agregamos solo los nuevos que no existan
+      // Guardar de a uno por transacción
       for (const file of selected) {
-        const key = file.name.toLowerCase()
-        if (!existingMap.has(key)) {
-          existingMap.set(key, {
+        const key = prefix + file.name.toLowerCase()
+        if (!existingNames.has(file.name.toLowerCase())) {
+          await putFile(key, {
             name: file.name,
             blob: file,
             genre: type === 'mp3' ? (newGenre || '') : ''
@@ -114,28 +145,25 @@ export default function LocalPage() {
         }
       }
 
-      const merged: StoredFile[] = Array.from(existingMap.values())
-
-      await saveFiles(type, merged)
-
-      if (type === 'mp3') setMp3Files(toLocalFiles(merged))
-      else setPdfFiles(toLocalFiles(merged))
+      const updated = await getAllFiles(prefix)
+      if (type === 'mp3') setMp3Files(toLocalFiles(updated))
+      else setPdfFiles(toLocalFiles(updated))
     }
     input.click()
   }
 
   const deleteSong = async (fileName: string) => {
     if (!confirm(`Borrar ${fileName.replace(/\.[^.]+$/, '')} de la lista?`)) return
-    const saved = await loadSavedFiles('mp3')
-    const filtered = saved.filter(f => f.name !== fileName)
-    await saveFiles('mp3', filtered)
-    setMp3Files(toLocalFiles(filtered))
+    await deleteFile('mp3:' + fileName.toLowerCase())
+    const updated = await getAllFiles('mp3:')
+    setMp3Files(toLocalFiles(updated))
     if (currentSong?.name === fileName) stop()
   }
 
   const handleClear = async () => {
     if (!confirm('Borrar TODA la biblioteca guardada?')) return
-    await clearAllFiles()
+    await clearPrefix('mp3:')
+    await clearPrefix('pdf:')
     setMp3Files([])
     setPdfFiles([])
     stop()
