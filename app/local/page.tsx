@@ -109,28 +109,13 @@ export default function LocalPage() {
     input.click()
   }
 
-  // 🔥 Borrar un MP3 individual
   const deleteSong = async (fileName: string) => {
     if (!confirm(`¿Borrar "${fileName.replace(/\.[^.]+$/, '')}" de la lista?`)) return
-
     const saved = await loadSavedFiles('mp3')
     const filtered = saved.filter((f: any) => f.name !== fileName)
     await saveFiles('mp3', filtered)
     setMp3Files(toLocalFiles(filtered))
-
     if (currentSong?.name === fileName) stop()
-  }
-
-  // 🔥 Borrar un PDF individual
-  const deletePdf = async (fileName: string) => {
-    if (!confirm(`¿Borrar el PDF "${fileName}"?`)) return
-
-    const saved = await loadSavedFiles('pdf')
-    const filtered = saved.filter((f: any) => f.name !== fileName)
-    await saveFiles('pdf', filtered)
-    setPdfFiles(toLocalFiles(filtered))
-
-    if (currentPdf?.name === fileName) setCurrentPdf(null)
   }
 
   const handleClear = async () => {
@@ -185,7 +170,6 @@ export default function LocalPage() {
       `}</style>
 
       <div className="max-w-2xl mx-auto">
-        {/* Disco de vinilo */}
         <div className="flex justify-center mb-6">
           <div className={`relative w-56 h-56 rounded-full bg-black shadow-2xl border-4 border-gray-800 ${isPlaying ? 'spin-slow' : 'spin-paused'}`} style={{ animationPlayState: isPlaying ? 'running' : 'paused' }}>
             <div className="absolute inset-0 rounded-full" style={{
@@ -205,9 +189,8 @@ export default function LocalPage() {
           </div>
         )}
 
-        <h1 className="text-3xl font-bold text-center mb-4">📱 Biblioteca Local</h1>
+        <h1 className="text-3xl font-bold text-center mb-4">🎶 MUSIC JC FLOREZ</h1>
 
-        {/* Género nuevo */}
         <div className="mb-4 bg-white/10 rounded-lg p-3 backdrop-blur">
           <label className="block text-sm font-medium mb-1">Género para los nuevos MP3:</label>
           <select value={newGenre} onChange={e => setNewGenre(e.target.value)} className="w-full px-3 py-2 border rounded-lg text-gray-900">
@@ -216,7 +199,6 @@ export default function LocalPage() {
           </select>
         </div>
 
-        {/* Botones elegir */}
         <div className="flex flex-wrap gap-2 justify-center mb-4">
           <button onClick={() => handleFolder('mp3')} className="bg-blue-600 hover:bg-blue-700 text-white px-5 py-3 rounded-lg font-semibold shadow">
             🎵 Elegir MP3 ({mp3Files.length})
@@ -231,7 +213,6 @@ export default function LocalPage() {
           )}
         </div>
 
-        {/* Filtros de género */}
         <div className="flex flex-wrap gap-2 mb-4 justify-center">
           <button onClick={() => setSelectedGenre('Todos')} className={`px-3 py-1 rounded-full text-sm ${selectedGenre === 'Todos' ? 'bg-blue-600 text-white' : 'bg-white/20 text-white'}`}>
             Todos
@@ -247,7 +228,6 @@ export default function LocalPage() {
           })}
         </div>
 
-        {/* Lista */}
         <div className="space-y-2">
           {filteredSongs.map(f => {
             const pdf = matchPdf(f.name)
