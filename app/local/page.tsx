@@ -8,6 +8,12 @@ interface LocalFile {
   genre?: string
 }
 
+interface StoredFile {
+  name: string
+  blob: Blob
+  genre?: string
+}
+
 const DB_NAME = 'music-local-db'
 const STORE = 'files'
 const GENRES = [
@@ -28,14 +34,14 @@ function openDB(): Promise<IDBDatabase> {
   })
 }
 
-async function saveFiles(type: 'mp3' | 'pdf', files: any[]) {
+async function saveFiles(type: 'mp3' | 'pdf', files: StoredFile[]) {
   const db = await openDB()
   const tx = db.transaction(STORE, 'readwrite')
   tx.objectStore(STORE).put(files, type)
   await new Promise(res => (tx.oncomplete = res))
 }
 
-async function loadSavedFiles(type: 'mp3' | 'pdf'): Promise<any[]> {
+async function loadSavedFiles(type: 'mp3' | 'pdf'): Promise<StoredFile[]> {
   const db = await openDB()
   const tx = db.transaction(STORE, 'readonly')
   return new Promise(resolve => {
@@ -63,11 +69,11 @@ export default function LocalPage() {
   const [selectedGenre, setSelectedGenre] = useState<string>('Todos')
   const [newGenre, setNewGenre] = useState<string>('')
 
-  const toLocalFiles = (files: any[]): LocalFile[] =>
+  const toLocalFiles = (files: StoredFile[]): LocalFile[] =>
     files.map(f => ({
       name: f.name,
-      blob: f,
-      url: URL.createObjectURL(f),
+      blob: f.blob,
+      url: URL.createObjectURL(f.blob),
       genre: f.genre || ''
     }))
 
@@ -90,19 +96,28 @@ export default function LocalPage() {
     input.multiple = true
     input.onchange = async () => {
       if (!input.files) return
-      const newFiles = Array.from(input.files)
+      const selected = Array.from(input.files)
       const saved = await loadSavedFiles(type)
-      const existingNames = new Set(saved.map((f: any) => f.name.toLowerCase()))
-      const filesWithGenre = newFiles.map(f => {
-        const fileAny = f as any
-        if (type === 'mp3') fileAny.genre = newGenre || ''
-        return fileAny
-      })
-      const merged = [
-        ...saved,
-        ...filesWithGenre.filter((f: any) => !existingNames.has(f.name.toLowerCase()))
-      ]
+
+      // Conservamos TODOS los existentes (con su género intacto)
+      const existingMap = new Map(saved.map(f => [f.name.toLowerCase(), f]))
+
+      // Agregamos solo los nuevos que no existan
+      for (const file of selected) {
+        const key = file.name.toLowerCase()
+        if (!existingMap.has(key)) {
+          existingMap.set(key, {
+            name: file.name,
+            blob: file,
+            genre: type === 'mp3' ? (newGenre || '') : ''
+          })
+        }
+      }
+
+      const merged: StoredFile[] = Array.from(existingMap.values())
+
       await saveFiles(type, merged)
+
       if (type === 'mp3') setMp3Files(toLocalFiles(merged))
       else setPdfFiles(toLocalFiles(merged))
     }
@@ -112,7 +127,7 @@ export default function LocalPage() {
   const deleteSong = async (fileName: string) => {
     if (!confirm(`Borrar ${fileName.replace(/\.[^.]+$/, '')} de la lista?`)) return
     const saved = await loadSavedFiles('mp3')
-    const filtered = saved.filter((f: any) => f.name !== fileName)
+    const filtered = saved.filter(f => f.name !== fileName)
     await saveFiles('mp3', filtered)
     setMp3Files(toLocalFiles(filtered))
     if (currentSong?.name === fileName) stop()
