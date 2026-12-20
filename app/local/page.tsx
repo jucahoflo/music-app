@@ -18,7 +18,7 @@ const STORE = 'files'
 const GENRES = [
   'Balada', 'Pop', 'Rock', 'Bachata', 'Ranchera', 'Merengues',
   'Bailables', 'Salsa', 'Bolero', 'Madres', 'Padre', 'Religiosa',
-  'Agropecuaria Popular', 'Villancicos'
+  'Agropecuaria Popular', 'Villancicos', 'Vallenato'
 ]
 
 function openDB(): Promise<IDBDatabase> {
