@@ -85,13 +85,14 @@ async function clearPrefix(prefix: string) {
 
 export default function LocalPage() {
   const [mp3Files, setMp3Files] = useState<LocalFile[]>([])
-  const [pdfFiles, setPdfFiles] = useState<LocalFile[]>([])
+  const [pdfFiles, setPdfFiles] = useState<StoredFile[]>([])
   const [currentSong, setCurrentSong] = useState<LocalFile | null>(null)
-  const [currentPdf, setCurrentPdf] = useState<LocalFile | null>(null)
   const [isPlaying, setIsPlaying] = useState(false)
   const [loading, setLoading] = useState(true)
   const [selectedGenre, setSelectedGenre] = useState<string>('Todos')
   const [newGenre, setNewGenre] = useState<string>('')
+  const [currentPdf, setCurrentPdf] = useState<StoredFile | null>(null)
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null)
 
   const audioRef = useRef<HTMLAudioElement | null>(null)
   const currentUrlRef = useRef<string | null>(null)
@@ -102,11 +103,24 @@ export default function LocalPage() {
         getAllFiles('mp3:'),
         getAllFiles('pdf:'),
       ])
-      setMp3Files(savedMp3.map(f => ({ name: f.name, blob: f.blob, genre: f.genre || '' })))
+      setMp3Files(savedMp3)
       setPdfFiles(savedPdf)
       setLoading(false)
     })()
   }, [])
+
+  useEffect(() => {
+    if (!currentPdf) {
+      if (pdfUrl) {
+        URL.revokeObjectURL(pdfUrl)
+        setPdfUrl(null)
+      }
+      return
+    }
+    const url = URL.createObjectURL(currentPdf.blob)
+    setPdfUrl(url)
+    return () => URL.revokeObjectURL(url)
+  }, [currentPdf])
 
   const handleFolder = (type: 'mp3' | 'pdf') => {
     const input = document.createElement('input')
@@ -132,7 +146,7 @@ export default function LocalPage() {
       }
 
       const updated = await getAllFiles(prefix)
-      if (type === 'mp3') setMp3Files(updated.map(f => ({ name: f.name, blob: f.blob, genre: f.genre || '' })))
+      if (type === 'mp3') setMp3Files(updated)
       else setPdfFiles(updated)
     }
     input.click()
@@ -142,7 +156,7 @@ export default function LocalPage() {
     if (!confirm(`Borrar ${fileName.replace(/\.[^.]+$/, '')} de la lista?`)) return
     await deleteFile('mp3:' + fileName.toLowerCase())
     const updated = await getAllFiles('mp3:')
-    setMp3Files(updated.map(f => ({ name: f.name, blob: f.blob, genre: f.genre || '' })))
+    setMp3Files(updated)
     if (currentSong?.name === fileName) stop()
   }
 
@@ -171,36 +185,20 @@ export default function LocalPage() {
 
   const playSong = (f: LocalFile) => {
     stop()
-
     try {
       const url = URL.createObjectURL(f.blob)
       currentUrlRef.current = url
       const a = new Audio(url)
       audioRef.current = a
-
       a.onended = () => setIsPlaying(false)
-      a.onerror = (e) => {
-        console.error('Error audio:', e)
-        setIsPlaying(false)
-      }
-
-      const playPromise = a.play()
-      if (playPromise !== undefined) {
-        playPromise
-          .then(() => {
-            setCurrentSong(f)
-            setIsPlaying(true)
-          })
-          .catch(err => {
-            console.error('Play error:', err)
-            setIsPlaying(false)
-          })
+      a.onerror = () => setIsPlaying(false)
+      const p = a.play()
+      if (p && p.then) {
+        p.then(() => { setCurrentSong(f); setIsPlaying(true) }).catch(() => setIsPlaying(false))
       } else {
-        setCurrentSong(f)
-        setIsPlaying(true)
+        setCurrentSong(f); setIsPlaying(true)
       }
-    } catch (err) {
-      console.error('playSong error:', err)
+    } catch {
       setIsPlaying(false)
     }
   }
@@ -208,12 +206,8 @@ export default function LocalPage() {
   const togglePlay = () => {
     const a = audioRef.current
     if (!a) return
-    if (isPlaying) {
-      a.pause()
-      setIsPlaying(false)
-    } else {
-      a.play().then(() => setIsPlaying(true)).catch(console.error)
-    }
+    if (isPlaying) { a.pause(); setIsPlaying(false) }
+    else { a.play().then(() => setIsPlaying(true)).catch(console.error) }
   }
 
   const matchPdf = (mp3Name: string) => {
@@ -223,13 +217,18 @@ export default function LocalPage() {
 
   const openPdf = (pdf: StoredFile) => {
     const url = URL.createObjectURL(pdf.blob)
-    setCurrentPdf({ name: pdf.name, blob: pdf.blob, genre: '', url } as any)
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent)
+    if (isIOS) {
+      // En iPhone: abrir en pestaña nueva para visor nativo completo
+      window.open(url, '_blank')
+      setTimeout(() => URL.revokeObjectURL(url), 60000)
+    } else {
+      // En PC/Android: usar modal con iframe
+      setCurrentPdf(pdf)
+    }
   }
 
   const closePdf = () => {
-    if (currentPdf && (currentPdf as any).url) {
-      URL.revokeObjectURL((currentPdf as any).url)
-    }
     setCurrentPdf(null)
   }
 
@@ -329,13 +328,16 @@ export default function LocalPage() {
         </div>
       </div>
 
-      {currentPdf && (
+      {currentPdf && pdfUrl && (
         <div className="fixed inset-0 bg-black z-50 flex flex-col">
           <div className="bg-gray-900 text-white p-3 flex justify-between items-center">
             <span className="font-semibold truncate">{currentPdf.name}</span>
-            <button onClick={closePdf} className="bg-red-600 px-4 py-1 rounded">Cerrar</button>
+            <div className="flex gap-2">
+              <a href={pdfUrl} target="_blank" rel="noopener" className="bg-blue-600 px-3 py-1 rounded text-sm">Abrir aparte</a>
+              <button onClick={closePdf} className="bg-red-600 px-4 py-1 rounded">Cerrar</button>
+            </div>
           </div>
-          <iframe src={(currentPdf as any).url} className="flex-1 w-full bg-white" title={currentPdf.name} />
+          <iframe src={`${pdfUrl}#toolbar=1&navpanes=0`} className="flex-1 w-full bg-white" title={currentPdf.name} style={{ minHeight: '80vh' }} />
         </div>
       )}
 
